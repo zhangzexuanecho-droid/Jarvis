@@ -34,8 +34,11 @@ select = ["E4", "E7", "E9", "F", "I", "B", "UP", "RUF"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["packages", "tests"]
-mypy_path = "packages/shared_contracts/src"
+files = ["packages", "services", "tests"]
+mypy_path = [
+    "packages/shared_contracts/src",
+    "services/llm_gateway/src",
+]
 namespace_packages = true
 explicit_package_bases = true
 warn_unreachable = true
@@ -44,6 +47,9 @@ warn_unreachable = true
 minversion = "8.0"
 addopts = "-ra --strict-config --strict-markers"
 testpaths = ["tests"]
-pythonpath = ["packages/shared_contracts/src"]
+pythonpath = [
+    "packages/shared_contracts/src",
+    "services/llm_gateway/src",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
