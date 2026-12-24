@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "shared-contracts"
+version = "0.1.0"
+description = "Pydantic contracts, logging, and authentication helpers shared by Jarvis services."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "pydantic>=2.10,<3",
+    "starlette>=0.40,<1",
+    "structlog>=24.4,<26",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/shared_contracts"]

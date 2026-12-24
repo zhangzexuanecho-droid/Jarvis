@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, type-check, and test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          # Matches the uv version verified in the Batch 1A workspace.
+          version: "0.13.5"
+          enable-cache: true
+          cache-dependency-glob: |
+            uv.lock
+            **/pyproject.toml
+
+      - name: Install dependencies
+        run: uv sync --frozen --all-packages --all-groups
+
+      - name: Check formatting and lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Type-check
+        run: |
+          targets=(packages)
+          if [[ -d services ]]; then
+            targets+=(services)
+          fi
+          targets+=(tests)
+          uv run mypy --strict "${targets[@]}"
+
+      - name: Run tests
+        run: uv run pytest

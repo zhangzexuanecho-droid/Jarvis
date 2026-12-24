@@ -1,0 +1,49 @@
+[project]
+name = "jarvis-workspace"
+version = "0.1.0"
+description = "Workspace configuration for the Jarvis services and shared contracts."
+requires-python = ">=3.12"
+dependencies = ["shared-contracts"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*", "services/*"]
+
+[tool.uv.sources]
+shared-contracts = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1,<1",
+    "mypy>=1.15,<2",
+    "pytest>=8.3,<10",
+    "pytest-asyncio>=0.25,<2",
+    "ruff>=0.9,<1",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["packages", "tests"]
+mypy_path = "packages/shared_contracts/src"
+namespace_packages = true
+explicit_package_bases = true
+warn_unreachable = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra --strict-config --strict-markers"
+testpaths = ["tests"]
+pythonpath = ["packages/shared_contracts/src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
