@@ -1,0 +1,142 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    env_file:
+      - ../infra/env/.env.infra
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - jarvis-net
+
+  redis:
+    image: redis:7-alpine
+    env_file:
+      - ../infra/env/.env.infra
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - "${REDIS_PASSWORD}"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - redis-cli --no-auth-warning -a "$$REDIS_PASSWORD" ping | grep -q PONG
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - jarvis-net
+
+  llm-gateway:
+    build:
+      context: ..
+      dockerfile: services/llm_gateway/Dockerfile
+    env_file:
+      - ../infra/env/.env.llm_gateway
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3).close()
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - jarvis-net
+
+  core:
+    build:
+      context: ..
+      dockerfile: services/core/Dockerfile
+    command:
+      - sh
+      - -c
+      - >-
+        alembic -c alembic.ini upgrade head &&
+        exec uvicorn core.main:app --host 0.0.0.0 --port 8000
+    env_file:
+      - ../infra/env/.env.core
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      llm-gateway:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - jarvis-net
+
+  email-worker:
+    build:
+      context: ..
+      dockerfile: services/email_worker/Dockerfile
+    env_file:
+      - ../infra/env/.env.email_worker
+    depends_on:
+      redis:
+        condition: service_healthy
+      llm-gateway:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - jarvis-net
+
+  telegram-gateway:
+    build:
+      context: ..
+      dockerfile: services/telegram_gateway/Dockerfile
+    env_file:
+      - ../infra/env/.env.telegram_gateway
+    depends_on:
+      core:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/healthz', timeout=3).close()
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - jarvis-net
+
+networks:
+  jarvis-net:
+    driver: bridge
+
+volumes:
+  pg_data:
+  redis_data:
